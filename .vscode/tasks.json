@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [{
+    "label": "deploy-debug",
+    "type": "process",
+    "command": "shp",
+    "args": [
+      "-NoProfile",
+      "-File", "${workspaceFolder}/deploy/linux-arm.ps1",
+      "-LanIp", "${config:naspool.lanIp}",
+      "-ReleaseConfig", "Debug"
+    ],
+    "presentation": {
+      "reveal": "always",
+      "focus": true,
+      "panel": "dedicated",
+      "clear": true
+    },
+    "problemMatcher": "$msCompile"
+  }]
+}

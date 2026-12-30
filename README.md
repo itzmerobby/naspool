@@ -34,16 +34,16 @@ The app is composed from [Pantheon](https://github.com/itzmerobby/pantheon) modu
 registers modules explicitly in dependency order; `Pantheon.AspNet` adapts the `serve` path to `WebApplication`,
 and the premade `Pantheon.Logging` module (`LoggingModule`) configures console logging.
 
-| Module project | Registers / provides |
+| Module | Registers / provides |
 |---|---|
-| `NasPool.Core` | `Config`, shared records, `PoolException`, `ConfigModule` |
-| `NasPool.Data` | EF Core `CatalogDbContext` + `Catalog`, wired with `Pantheon.Data.Sqlite` (`CatalogModule`) |
-| `NasPool.Devices` | drive discovery, placement, `DevicePoolModule` |
-| `NasPool.Blobs` | blob read/write, rebalance, verify, GC, catalog backup, `StorageModule` |
-| `NasPool.WebDav` | `RequestLoggingModule`, `BasicAuthModule`, `WebDavModule`, `CatalogBackupModule`, `ModuleSetup`, `ModularServer.Create` |
-| `NasPool.Cli` | Pantheon CLI host (`CommandApplication`), `CommandRegistry`, and command modules |
+| `NasPool/Core` | `Config`, shared records, `PoolException`, `ConfigModule` |
+| `NasPool/Data` | EF Core `CatalogDbContext` + `Catalog`, wired with `Pantheon.Data.Sqlite` (`CatalogModule`) |
+| `NasPool/Devices` | drive discovery, placement, `DevicePoolModule` |
+| `NasPool/Blobs` | blob read/write, rebalance, verify, GC, catalog backup, `StorageModule` |
+| `NasPool/WebDav` | `RequestLoggingModule`, `BasicAuthModule`, `WebDavModule`, `CatalogBackupModule`, `ModuleSetup`, `ModularServer.Create` |
+| `NasPool/Cli` | Pantheon CLI host (`CommandApplication`), `CommandRegistry`, and command modules |
 
-Build all projects with `dotnet build NasPool.slnx`.
+Build with `dotnet build NasPool.slnx`.
 
 ## Install
 

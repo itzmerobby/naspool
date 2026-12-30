@@ -103,7 +103,7 @@ fi
 
 # A crash at startup can take a few seconds to show.
 echo "Waiting for naspool to start..."
-sleep 15
+sleep 5
 running=no
 for proc in /proc/[0-9]*; do
     if [ "$(readlink "$proc/exe" 2>/dev/null)" = "$app/naspool" ]; then running=yes; fi

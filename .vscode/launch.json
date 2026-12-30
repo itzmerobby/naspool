@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [{
+    "name": "Deploy and attach",
+    "type": "coreclr",
+    "request": "attach",
+    "preLaunchTask": "deploy-debug",
+    "processName": "naspool",
+    "logging": {
+      "engineLogging": true
+    },
+    "pipeTransport": {
+      "pipeProgram": "ssh",
+      "pipeArgs": ["-T", "root@${config:naspool.lanIp}"],
+      "debuggerPath": "/root/vsdbg/vsdbg",
+      "pipeCwd": "${workspaceFolder}",
+    }
+  }]
+}

@@ -1,8 +1,7 @@
-# Builds for 32-bit ARM Linux, uploads to the box and runs deploy/install.sh there.
-# Usage:  .\deploy\linux-arm.ps1 192.168.1.8
 param(
     [Parameter(Mandatory)]
-    [string] $LanIp
+    [string] $LanIp,
+    [string] $ReleaseConfig = 'Release'
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
@@ -15,7 +14,7 @@ function Assert-Ok($step) {
 }
 
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
-dotnet publish NasPool/NasPool.csproj -c Release -o $out
+dotnet publish NasPool/NasPool.csproj -c "$ReleaseConfig" -o $out
 Assert-Ok 'Build'
 
 ssh "root@$LanIp" "rm -rf $stage && mkdir -p -m 700 $stage/app"
