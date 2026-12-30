@@ -31,9 +31,9 @@ Files are not readable by name directly on a drive; you need the catalog (or its
 
 | Project | Program | Role |
 |---|---|---|
-| `NasPool.Daemon` | `naspoold` | the server: WebDAV, catalog, drives, and every command |
-| `NasPool.Cli` | `naspool` | sends a command to `naspoold` and prints the reply |
-| `NasPool.Protocol` | | messages shared by both, over the socket `/run/naspool/naspool.sock` |
+| `NasPool.Daemon` | `naspoold` | the server: WebDAV, the API, catalog and drives |
+| `NasPool.Cli` | `naspool` | calls the API of `naspoold` and prints the result |
+| `NasPool.Protocol` | | the JSON request and response types of the API |
 
 The app is composed from [Pantheon](https://github.com/itzmerobby/pantheon) modules (two-phase lifecycle:
 `ConfigureBuilder` registers services, `ConfigureApplication` wires behavior). The host in `NasPool.Daemon/WebDav/ModularServer.cs`
@@ -47,7 +47,7 @@ and the premade `Pantheon.Logging` module (`LoggingModule`) configures console l
 | `NasPool.Daemon/Devices` | drive discovery, placement, `DevicePoolModule` |
 | `NasPool.Daemon/Blobs` | blob read/write, rebalance, verify, GC, catalog backup, `StorageModule` |
 | `NasPool.Daemon/WebDav` | `RequestLoggingModule`, `BasicAuthModule`, `WebDavModule`, `CatalogBackupModule`, `ModuleSetup`, `ModularServer.Create` |
-| `NasPool.Daemon/Cli` | `ControlModule` and `ControlServer` (the socket), `CommandRegistry`, command modules, offline `Restore` |
+| `NasPool.Daemon/Api` | `ControlApi` (HTTP routes), `PoolService` (the logic), `ControlApiModule` |
 
 Build with `dotnet build NasPool.slnx`.
 
@@ -124,7 +124,17 @@ net use N: http://SERVER:8080/ /user:nas *
 | `verify` | Find missing or wrong-sized data |
 | `gc` / `gc --delete` | Orphaned data left by crashes or offline deletes |
 
-These are sent to `naspoold`, so it must be running. Use `sudo`.
+These are requests to `naspoold`, so it must be running. Use `sudo`.
+
+## API
+
+`naspoold` serves JSON over HTTP on the socket `/run/naspool/naspool.sock`. The routes are listed in
+`NasPool.Protocol/Protocol.cs`, and any HTTP client can call them:
+
+```
+sudo curl --unix-socket /run/naspool/naspool.sock http://naspool/v1/devices
+sudo curl --unix-socket /run/naspool/naspool.sock http://naspool/v1/gc -d '{"delete":false}'
+```
 
 To recover the catalog if the server disk dies, stop the server and run `naspoold` itself:
 

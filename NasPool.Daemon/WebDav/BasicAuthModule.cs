@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NasPool.Api;
 using NasPool.Core;
 using Pantheon;
 using Pantheon.AspNet;
@@ -13,7 +14,7 @@ namespace NasPool.WebDav;
 /// <summary>HTTP Basic authentication using the single configured account.</summary>
 public sealed class BasicAuthModule(Config config) : IModule<ModularWebApplication, ModularWebApplicationBuilder>
 {
-    public Type[] Dependencies => [typeof(ConfigModule)];
+    public Type[] Dependencies => [typeof(ConfigModule), typeof(ControlApiModule)];
 
     public void ConfigureBuilder(ModularWebApplicationBuilder builder) { }
 

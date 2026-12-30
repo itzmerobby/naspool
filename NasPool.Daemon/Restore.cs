@@ -3,7 +3,7 @@ using NasPool.Core;
 using NasPool.Devices;
 using NasPool.Protocol;
 
-namespace NasPool.Cli;
+namespace NasPool;
 
 /// <summary>Replaces the catalog from a device's backup. Runs in naspoold itself, with no server running.</summary>
 public static class Restore

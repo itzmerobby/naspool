@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using NasPool.Data;
 using NasPool.Core;
 using NasPool.Devices;
+using NasPool.Protocol;
 using NasPool.Blobs;
 using Pantheon;
 using Pantheon.AspNet;
@@ -21,7 +22,8 @@ public sealed class WebDavModule(Config config)
     public void ConfigureBuilder(ModularWebApplicationBuilder builder)
     {
         builder.WebHost.UseKestrelHttpsConfiguration();
-        builder.WebHost.UseUrls(config.Listen);
+        // WebDAV on the network, plus the API on a local socket.
+        builder.WebHost.UseUrls(config.Listen, "http://unix:" + ControlSocket.Path);
         builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = null); // NAS uploads can be huge
         builder.Services.AddSingleton<WebDav>();
     }
