@@ -37,7 +37,7 @@ public sealed class DevicePool(Config config, Catalog catalog, ILogger<DevicePoo
 
         foreach (var p in config.ScanPaths)
         {
-            if (!p.EndsWith("/*") && !p.EndsWith("\\*")) { yield return p; continue; }
+            if (!p.EndsWith("/*")) { yield return p; continue; }
             var dir = p[..^1];
             string[] subs;
             try { subs = Directory.Exists(dir) ? Directory.GetDirectories(dir) : []; }
@@ -45,7 +45,7 @@ public sealed class DevicePool(Config config, Catalog catalog, ILogger<DevicePoo
             foreach (var s in subs) yield return s;
         }
 
-        // Every mounted volume / drive letter, so a disk that moved from E:\ to F:\ is still found.
+        // Every mounted volume, so a disk that moved to another mount point is still found.
         foreach (var d in DriveInfo.GetDrives()) yield return d.RootDirectory.FullName;
     }
 
@@ -59,9 +59,8 @@ public sealed class DevicePool(Config config, Catalog catalog, ILogger<DevicePoo
             var known = catalog.Devices().Select(d => d.Id).ToHashSet();
             var found = new Dictionary<string, string>();
             var clashes = new HashSet<string>();
-            var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
-            foreach (var root in Candidates().Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(comparer))
+            foreach (var root in Candidates().Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(StringComparer.Ordinal))
             {
                 var m = ReadMarker(root);
                 if (m == null || !known.Contains(m.Id)) continue;
@@ -98,8 +97,7 @@ public sealed class DevicePool(Config config, Catalog catalog, ILogger<DevicePoo
         return Online(force: true).GetValueOrDefault(deviceId);
     }
 
-    public static DriveInfo Drive(string root) =>
-        new(OperatingSystem.IsWindows() ? Path.GetPathRoot(root)! : root);
+    public static DriveInfo Drive(string root) => new(root);
 
     public long FreeFor(string root) => Math.Max(0, Drive(root).AvailableFreeSpace - config.ReserveMB * 1024 * 1024);
 

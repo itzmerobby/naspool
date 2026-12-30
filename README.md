@@ -1,12 +1,12 @@
 # naspool
 
-Pools several drives into one network file system (WebDAV), written in C# / .NET 10.
+Pools several drives into one network file system (WebDAV), written in C# / .NET 10. The server targets 32-bit ARM Linux.
 
 ## How it works
 
 | Piece | What it does |
 |---|---|
-| Device identity | `<device>/.naspool/device.id` holds a GUID. The drive is found by that ID, whatever its letter, mount point or port. |
+| Device identity | `<device>/.naspool/device.id` holds a GUID. The drive is found by that ID, whatever its mount point or port. |
 | Classes | A file of 1 GB or more is *large*. A device of 128 GB or more is *large*. Everything else is *normal*. |
 | Placement | Large files go to large devices, normal files to normal devices, each class taking turns (round robin). |
 | Catalog | SQLite maps every path to a device and blob. It, not the rotation, answers "where is this file?" |
@@ -30,64 +30,58 @@ Files are not readable by name directly on a drive; you need the catalog (or its
 ## Architecture
 
 The app is composed from [Pantheon](https://github.com/itzmerobby/pantheon) modules (two-phase lifecycle:
-`ConfigureBuilder` registers services, `ConfigureApplication` wires behavior). The host in `src/NasPool/Program.cs`
+`ConfigureBuilder` registers services, `ConfigureApplication` wires behavior). The host in `NasPool/Program.cs`
 registers modules explicitly in dependency order; `Pantheon.AspNet` adapts the `serve` path to `WebApplication`,
 and the premade `Pantheon.Logging` module (`LoggingModule`) configures console logging.
 
 | Module project | Registers / provides |
 |---|---|
-| `src/NasPool.Core` | `Config`, shared records, `PoolException`, `ConfigModule` |
-| `src/NasPool.Data` | EF Core `CatalogDbContext` + `Catalog`, wired with `Pantheon.Data.Sqlite` (`CatalogModule`) |
-| `src/NasPool.Devices` | drive discovery, placement, `DevicePoolModule` |
-| `src/NasPool.Blobs` | blob read/write, rebalance, verify, GC, catalog backup, `StorageModule` |
-| `src/NasPool.WebDav` | `RequestLoggingModule`, `BasicAuthModule`, `WebDavModule`, `CatalogBackupModule`, `ModuleSetup`, `ModularServer.Create` |
-| `src/NasPool.Cli` | Pantheon CLI host (`CommandApplication`), `CommandRegistry`, and command modules |
+| `NasPool.Core` | `Config`, shared records, `PoolException`, `ConfigModule` |
+| `NasPool.Data` | EF Core `CatalogDbContext` + `Catalog`, wired with `Pantheon.Data.Sqlite` (`CatalogModule`) |
+| `NasPool.Devices` | drive discovery, placement, `DevicePoolModule` |
+| `NasPool.Blobs` | blob read/write, rebalance, verify, GC, catalog backup, `StorageModule` |
+| `NasPool.WebDav` | `RequestLoggingModule`, `BasicAuthModule`, `WebDavModule`, `CatalogBackupModule`, `ModuleSetup`, `ModularServer.Create` |
+| `NasPool.Cli` | Pantheon CLI host (`CommandApplication`), `CommandRegistry`, and command modules |
 
-Build and test all projects with `dotnet build src/NasPool.slnx` and `dotnet test src/NasPool.slnx`.
+Build all projects with `dotnet build NasPool.slnx`.
 
 ## Install
 
-Needs the .NET 10 SDK to build. The published application includes the runtime.
+The server runs on **32-bit ARM Linux** (`armhf`) only, for now. The build includes the .NET runtime.
 
-**Windows** (elevated PowerShell): `.\deploy\install-windows.ps1`
-
-**Linux**: `sudo deploy/install-linux.sh`
-
-To try it without installing:
+You need the .NET 10 SDK and PowerShell on the computer you deploy from, and root SSH access to the box.
 
 ```
-dotnet publish src/NasPool -c Release -r linux-x64 --self-contained true -o out
-copy naspool.example.json naspool.json      (Linux: cp)    then set a Password
-./out/naspool device add D:\ --label d1
-./out/naspool device add E:\ --label d2
-./out/naspool serve
+.\deploy\linux-arm.ps1 192.168.1.8
 ```
 
-On Windows, publish with `-r win-x64` and run `.\out\naspool.exe`.
-Use `-r linux-arm64` for 64-bit ARM Linux.
+It builds, uploads, and runs [`deploy/install.sh`](deploy/install.sh) with `sudo bash`, which:
 
-For the Linux `ob` deployment, install the stop script at the path used by
-`/etc/ob/stop`: `sudo install -D -m 755 deploy/stop.sh /opt/naspool/deploy/stop.sh`.
-It sends `SIGTERM` only to the NasPool executable at `/opt/naspool/naspool` and
-waits up to 30 seconds for a graceful shutdown.
+- installs ICU if missing, and creates the `naspool` user
+- puts the program in `/opt/naspool` and the stop script in `/opt/naspool/deploy/stop.sh`
+- creates `/var/lib/naspool/naspool.json` with a random password (printed once), if there is none
+- adds a `naspool` command, then installs and starts `naspool.service`
+- if `/etc/ob/start` already launches naspool, restarts `ob` instead of installing the service
 
-A "device" is any folder, so you can use a whole drive or a subfolder. Existing files there are left alone
-(they are not imported into the pool; copy them in over the network).
+Run it again to update. The config and catalog are kept.
 
-### Linux drives
+### Drives
 
 Mount each by UUID in `/etc/fstab`, with `nofail` so a missing disk doesn't block boot:
 
 ```
 UUID=xxxx  /mnt/naspool/disk1  ext4  defaults,nofail  0  2
 ```
+
+Then, on the box as root:
+
 ```
-sudo chown naspool:naspool /mnt/naspool/disk1
+chown naspool:naspool /mnt/naspool/disk1
 naspool device add /mnt/naspool/disk1 --label disk1
 ```
 
-On Windows with the installed service, run commands from an elevated prompt:
-`C:\naspool\naspool.exe --config C:\naspool\naspool.json device add D:\ --label d1`
+A "device" is any folder, so you can use a whole drive or a subfolder. Existing files there are left alone
+(they are not imported into the pool; copy them in over the network).
 
 ## Connect from other computers
 
@@ -144,10 +138,3 @@ For HTTPS, set `"Listen": "https://0.0.0.0:8443"` and give Kestrel a certificate
 - WebDAV locks are advisory: if two people save the same file, the last save wins.
 - Custom WebDAV properties are not stored.
 - Names are case-insensitive for ASCII letters.
-
-## Test
-
-```
-dotnet publish src/NasPool -c Release -r linux-x64 --self-contained true -o out && bash tests/e2e.sh
-```
-Linux only; install `litmus` for the WebDAV compliance part. Uses port 8099.

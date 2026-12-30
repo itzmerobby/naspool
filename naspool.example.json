@@ -3,7 +3,7 @@
   "DatabasePath": "naspool.db",
 
   // Extra places to look for devices. "/mnt/naspool/*" = every subfolder.
-  // Drive letters and mount points are always scanned too.
+  // Mount points are always scanned too.
   "ScanPaths": [ "/mnt/naspool/*" ],
 
   "Listen": "http://0.0.0.0:8080",
