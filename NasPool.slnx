@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/Modules/">
+    <Project Path="NasPool.Core/NasPool.Core.csproj" />
+    <Project Path="NasPool.Data/NasPool.Data.csproj" />
+    <Project Path="NasPool.Devices/NasPool.Devices.csproj" />
+    <Project Path="NasPool.Blobs/NasPool.Blobs.csproj" />
+    <Project Path="NasPool.WebDav/NasPool.WebDav.csproj" />
+    <Project Path="NasPool.Cli/NasPool.Cli.csproj" />
+  </Folder>
+  <Project Path="NasPool/NasPool.csproj" />
+</Solution>

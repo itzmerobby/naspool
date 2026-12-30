@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\NasPool.Devices\NasPool.Devices.csproj" />
+  </ItemGroup>
+</Project>

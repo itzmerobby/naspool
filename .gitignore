@@ -1,0 +1,5 @@
+bin/
+obj/
+out/
+naspool.json
+*.db*

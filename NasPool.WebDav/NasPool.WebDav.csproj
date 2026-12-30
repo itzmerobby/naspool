@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\NasPool.Blobs\NasPool.Blobs.csproj" />
+    <PackageReference Include="Pantheon.AspNet" Version="1.0.11" />
+    <PackageReference Include="Pantheon.Logging" Version="1.0.11" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\NasPool.WebDav\NasPool.WebDav.csproj" />
+    <PackageReference Include="Pantheon" Version="1.0.11" />
+  </ItemGroup>
+</Project>
