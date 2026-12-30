@@ -14,8 +14,10 @@ function Assert-Ok($step) {
 }
 
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
-dotnet publish NasPool/NasPool.csproj -c "$ReleaseConfig" -o $out
-Assert-Ok 'Build'
+foreach ($project in 'Daemon', 'Cli') {
+    dotnet publish "NasPool.$project/NasPool.$project.csproj" -c "$ReleaseConfig" -o $out
+    Assert-Ok "Building $project"
+}
 
 ssh "root@$LanIp" "rm -rf $stage && mkdir -p -m 700 $stage/app"
 Assert-Ok 'Preparing the box'

@@ -1,3 +1,5 @@
 <Solution>
-  <Project Path="NasPool/NasPool.csproj" />
+  <Project Path="NasPool.Cli/NasPool.Cli.csproj" />
+  <Project Path="NasPool.Daemon/NasPool.Daemon.csproj" />
+  <Project Path="NasPool.Protocol/NasPool.Protocol.csproj" />
 </Solution>

@@ -29,19 +29,25 @@ Files are not readable by name directly on a drive; you need the catalog (or its
 
 ## Architecture
 
+| Project | Program | Role |
+|---|---|---|
+| `NasPool.Daemon` | `naspoold` | the server: WebDAV, catalog, drives, and every command |
+| `NasPool.Cli` | `naspool` | sends a command to `naspoold` and prints the reply |
+| `NasPool.Protocol` | | messages shared by both, over the socket `/run/naspool/naspool.sock` |
+
 The app is composed from [Pantheon](https://github.com/itzmerobby/pantheon) modules (two-phase lifecycle:
-`ConfigureBuilder` registers services, `ConfigureApplication` wires behavior). The host in `NasPool/Program.cs`
-registers modules explicitly in dependency order; `Pantheon.AspNet` adapts the `serve` path to `WebApplication`,
+`ConfigureBuilder` registers services, `ConfigureApplication` wires behavior). The host in `NasPool.Daemon/WebDav/ModularServer.cs`
+registers modules explicitly in dependency order; `Pantheon.AspNet` adapts them to `WebApplication`,
 and the premade `Pantheon.Logging` module (`LoggingModule`) configures console logging.
 
 | Module | Registers / provides |
 |---|---|
-| `NasPool/Core` | `Config`, shared records, `PoolException`, `ConfigModule` |
-| `NasPool/Data` | EF Core `CatalogDbContext` + `Catalog`, wired with `Pantheon.Data.Sqlite` (`CatalogModule`) |
-| `NasPool/Devices` | drive discovery, placement, `DevicePoolModule` |
-| `NasPool/Blobs` | blob read/write, rebalance, verify, GC, catalog backup, `StorageModule` |
-| `NasPool/WebDav` | `RequestLoggingModule`, `BasicAuthModule`, `WebDavModule`, `CatalogBackupModule`, `ModuleSetup`, `ModularServer.Create` |
-| `NasPool/Cli` | Pantheon CLI host (`CommandApplication`), `CommandRegistry`, and command modules |
+| `NasPool.Daemon/Core` | `Config`, shared records, `PoolException`, `ConfigModule` |
+| `NasPool.Daemon/Data` | EF Core `CatalogDbContext` + `Catalog`, wired with `Pantheon.Data.Sqlite` (`CatalogModule`) |
+| `NasPool.Daemon/Devices` | drive discovery, placement, `DevicePoolModule` |
+| `NasPool.Daemon/Blobs` | blob read/write, rebalance, verify, GC, catalog backup, `StorageModule` |
+| `NasPool.Daemon/WebDav` | `RequestLoggingModule`, `BasicAuthModule`, `WebDavModule`, `CatalogBackupModule`, `ModuleSetup`, `ModularServer.Create` |
+| `NasPool.Daemon/Cli` | `ControlModule` and `ControlServer` (the socket), `CommandRegistry`, command modules, offline `Restore` |
 
 Build with `dotnet build NasPool.slnx`.
 
@@ -60,8 +66,8 @@ It builds, uploads, and runs [`deploy/install.sh`](deploy/install.sh) with `sudo
 - installs ICU if missing, and creates the `naspool` user
 - puts the program in `/opt/naspool` and the stop script in `/opt/naspool/deploy/stop.sh`
 - creates `/var/lib/naspool/naspool.json` with a random password (printed once), if there is none
-- adds a `naspool` command, then installs and starts `naspool.service`
-- if `/etc/ob/start` already launches naspool, restarts `ob` instead of installing the service
+- adds the `naspool` command, then installs and starts `naspool.service`, which runs `naspoold`
+- if `/etc/ob/start` already launches `naspoold`, restarts `ob` instead of installing the service
 
 Run it again to update. The config and catalog are kept.
 
@@ -77,7 +83,7 @@ Then, on the box as root:
 
 ```
 chown naspool:naspool /mnt/naspool/disk1
-naspool device add /mnt/naspool/disk1 --label disk1
+sudo naspool device add /mnt/naspool/disk1 --label disk1
 ```
 
 A "device" is any folder, so you can use a whole drive or a subfolder. Existing files there are left alone
@@ -117,9 +123,16 @@ net use N: http://SERVER:8080/ /user:nas *
 | `locate "folder/file"` | Which drive holds a file |
 | `verify` | Find missing or wrong-sized data |
 | `gc` / `gc --delete` | Orphaned data left by crashes or offline deletes |
-| `restore <device-folder>` | Recover the catalog if the server disk dies |
 
-These can run while the server is running (except `restore`: stop the server first).
+These are sent to `naspoold`, so it must be running. Use `sudo`.
+
+To recover the catalog if the server disk dies, stop the server and run `naspoold` itself:
+
+```
+sudo systemctl stop naspool
+sudo runuser -u naspool -- /opt/naspool/naspoold --config /var/lib/naspool/naspool.json restore /mnt/naspool/disk1 --force
+sudo systemctl start naspool
+```
 
 **After a restore**, files written since that backup are not in the catalog, and `gc --delete` would erase them.
 Check `gc` output before deleting anything.

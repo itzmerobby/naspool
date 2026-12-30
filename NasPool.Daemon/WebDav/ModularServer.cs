@@ -1,3 +1,4 @@
+using NasPool.Cli;
 using NasPool.Core;
 using NasPool.Data;
 using NasPool.Devices;
@@ -24,7 +25,10 @@ public static class ModularServer
                    .AddModule(new RequestLoggingModule())
                    .AddModule(new BasicAuthModule(config))
                    .AddModule(new WebDavModule(config))
-                   .AddModule<CatalogBackupModule>();
+                   .AddModule<CatalogBackupModule>()
+                   .AddModule<ControlModule>()
+                   .AddModule<DeviceCommandsModule>()
+                   .AddModule<PoolCommandsModule>();
         return application;
     }
 }

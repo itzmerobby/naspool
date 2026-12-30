@@ -1,11 +1,11 @@
 {
   "version": "0.2.0",
   "configurations": [{
-    "name": "Deploy and attach",
+    "name": "Deploy and attach to naspoold",
     "type": "coreclr",
     "request": "attach",
     "preLaunchTask": "deploy-debug",
-    "processName": "naspool",
+    "processName": "naspoold",
     "logging": {
       "engineLogging": true
     },
@@ -14,6 +14,20 @@
       "pipeArgs": ["-T", "root@${config:naspool.lanIp}"],
       "debuggerPath": "/root/vsdbg/vsdbg",
       "pipeCwd": "${workspaceFolder}",
+    }
+  }, {
+    "name": "Deploy and debug naspool client",
+    "type": "coreclr",
+    "request": "launch",
+    "preLaunchTask": "deploy-debug",
+    "program": "/opt/naspool/naspool",
+    "args": ["device", "list"],
+    "cwd": "/opt/naspool",
+    "pipeTransport": {
+      "pipeProgram": "ssh",
+      "pipeArgs": ["-T", "root@${config:naspool.lanIp}"],
+      "debuggerPath": "/root/vsdbg/vsdbg",
+      "pipeCwd": "${workspaceFolder}"
     }
   }]
 }

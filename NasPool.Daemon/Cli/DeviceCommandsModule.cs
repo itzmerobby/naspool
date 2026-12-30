@@ -4,17 +4,20 @@ using NasPool.Blobs;
 using NasPool.Core;
 using NasPool.Data;
 using NasPool.Devices;
+using Microsoft.Extensions.DependencyInjection;
 using Pantheon;
+using Pantheon.AspNet;
 
 namespace NasPool.Cli;
 
-public sealed class DeviceCommandsModule : IModule<CommandApplication, CommandBuilder>
+public sealed class DeviceCommandsModule : IModule<ModularWebApplication, ModularWebApplicationBuilder>
 {
-    public Type[] Dependencies => [typeof(StorageModule)];
+    public Type[] Dependencies => [typeof(StorageModule), typeof(ControlModule)];
 
-    public void ConfigureBuilder(CommandBuilder builder) { }
+    public void ConfigureBuilder(ModularWebApplicationBuilder builder) { }
 
-    public void ConfigureApplication(CommandApplication app) => app.Commands
+    public void ConfigureApplication(ModularWebApplication app) =>
+        app.Services.GetRequiredService<CommandRegistry>()
         .Add<DeviceAddCommand>(a => a.Count >= 2 && a[0] == "device" && a[1] == "add")
         .Add<DeviceListCommand>(a => a.Count >= 2 && a[0] == "device" && a[1] == "list")
         .Add<DeviceRemoveCommand>(a => a.Count >= 2 && a[0] == "device" && a[1] == "remove");
@@ -36,7 +39,7 @@ public sealed class DeviceAddCommand(
         var cls = ctx.Option("--class");
         if (cls is not (null or "large" or "normal" or "auto"))
             throw new ArgumentException("--class is large, normal or auto");
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(ctx.At(2, "Which folder?")));
+        var root = Path.TrimEndingDirectorySeparator(ctx.FullPath(ctx.At(2, "Which folder?")));
         if (!Directory.Exists(root)) throw new ArgumentException($"{root} does not exist");
 
         var marker = DevicePool.ReadMarker(root);
@@ -62,7 +65,7 @@ public sealed class DeviceAddCommand(
         storage.BackupCatalog();
         logger.LogInformation("Added device {Label} ({Id}) at {Root}, {SizeGB:0.#} GB, class {Class}",
             name, marker.Id, root, device.SizeBytes / 1e9, pool.IsLarge(device) ? "large" : "normal");
-        Console.WriteLine($"Added {name} ({marker.Id}) at {root}: {device.SizeBytes / 1e9:0.#} GB, class {(pool.IsLarge(device) ? "large" : "normal")}. Run 'rebalance' to spread existing files onto it.");
+        ctx.Print($"Added {name} ({marker.Id}) at {root}: {device.SizeBytes / 1e9:0.#} GB, class {(pool.IsLarge(device) ? "large" : "normal")}. Run 'rebalance' to spread existing files onto it.");
         return Task.FromResult(0);
     }
 }
@@ -76,7 +79,7 @@ public sealed class DeviceListCommand(Catalog catalog, DevicePool pool) : ICliCo
         {
             var files = catalog.Files(d.Id);
             var where = online.TryGetValue(d.Id, out var r) ? $"online at {r}, {Format.Size(pool.FreeFor(r))} usable" : "OFFLINE";
-            Console.WriteLine($"{d.Label,-12} {d.Id[..8]}  {d.State,-8} {(pool.IsLarge(d) ? "large" : "normal"),-6} {d.SizeBytes / 1e9,7:0.#} GB  {files.Count} files, {Format.Size(files.Sum(f => f.Size))}  {where}");
+            ctx.Print($"{d.Label,-12} {d.Id[..8]}  {d.State,-8} {(pool.IsLarge(d) ? "large" : "normal"),-6} {d.SizeBytes / 1e9,7:0.#} GB  {files.Count} files, {Format.Size(files.Sum(f => f.Size))}  {where}");
         }
         return Task.FromResult(0);
     }
@@ -90,17 +93,17 @@ public sealed class DeviceRemoveCommand(
         var d = DeviceLookup.Find(catalog, ctx.At(2, "Which device?"));
         logger.LogInformation("Draining device {Label} ({Id})", d.Label, d.Id[..8]);
         catalog.SaveDevice(d with { State = "draining" }); // no new files go here from now on
-        await storage.Rebalance(false, Console.WriteLine, ct);
+        await storage.Rebalance(false, ctx.Print, ct);
         var left = catalog.Files(d.Id).Count;
         if (left > 0)
         {
-            Console.WriteLine($"{left} files remain on {d.Label}. It stays 'draining'; fix the cause and run this again.");
+            ctx.Print($"{left} files remain on {d.Label}. It stays 'draining'; fix the cause and run this again.");
             return 2;
         }
         catalog.DeleteDevice(d.Id);
         storage.BackupCatalog();
         logger.LogInformation("Removed device {Label} ({Id}); safe to unplug", d.Label, d.Id[..8]);
-        Console.WriteLine($"Removed {d.Label}. It is safe to unplug.");
+        ctx.Print($"Removed {d.Label}. It is safe to unplug.");
         return 0;
     }
 }
