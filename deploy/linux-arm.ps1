@@ -14,7 +14,7 @@ function Assert-Ok($step) {
 }
 
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
-foreach ($project in 'Daemon', 'Cli') {
+foreach ($project in 'Daemon', 'Cli', 'Watcher') {
     dotnet publish "NasPool.$project/NasPool.$project.csproj" -c "$ReleaseConfig" -o $out
     Assert-Ok "Building $project"
 }

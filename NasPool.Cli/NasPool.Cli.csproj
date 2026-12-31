@@ -7,6 +7,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../NasPool.Protocol/NasPool.Protocol.csproj" />
+    <ProjectReference Include="..\NasPool.Sdk\NasPool.Sdk.csproj" />
   </ItemGroup>
 </Project>

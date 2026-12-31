@@ -4,6 +4,7 @@ set -eu
 # naspool is what older installs ran as the server.
 server=/opt/naspool/naspoold
 old=/opt/naspool/naspool
+watcher=/opt/naspool/naspool-watcherd
 timeout=30
 pids=""
 
@@ -11,7 +12,7 @@ for proc in /proc/[0-9]*; do
     pid=${proc#/proc/}
     exe=$(readlink "$proc/exe" 2>/dev/null) || continue
     case "$exe" in
-        "$server"|"$server (deleted)"|"$old"|"$old (deleted)") pids="$pids $pid" ;;
+        "$server"|"$server (deleted)"|"$old"|"$old (deleted)"|"$watcher"|"$watcher (deleted)") pids="$pids $pid" ;;
     esac
 done
 
@@ -33,7 +34,7 @@ while [ "$elapsed" -lt "$timeout" ]; do
     for pid in $pids; do
         exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || continue
         case "$exe" in
-            "$server"|"$server (deleted)"|"$old"|"$old (deleted)") running="$running $pid" ;;
+            "$server"|"$server (deleted)"|"$old"|"$old (deleted)"|"$watcher"|"$watcher (deleted)") running="$running $pid" ;;
         esac
     done
     if [ -z "$running" ]; then

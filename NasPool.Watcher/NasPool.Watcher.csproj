@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>naspool-watcherd</AssemblyName>
+    <RuntimeIdentifier>linux-arm</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NasPool.Sdk\NasPool.Sdk.csproj" />
+  </ItemGroup>
+</Project>

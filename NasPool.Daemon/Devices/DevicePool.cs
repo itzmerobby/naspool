@@ -6,7 +6,7 @@ using NasPool.Core;
 namespace NasPool.Devices;
 
 /// <summary>Finds devices by the identity file they carry, and picks where new data goes.</summary>
-public sealed class DevicePool(Config config, Catalog catalog, ILogger<DevicePool> logger)
+public sealed class DevicePool(Config config, Catalog catalog, StorageCandidateStore candidates, ILogger<DevicePool> logger)
 {
     public const string Folder = ".naspool";
     private readonly object _gate = new();
@@ -31,23 +31,7 @@ public sealed class DevicePool(Config config, Catalog catalog, ILogger<DevicePoo
         }
     }
 
-    private IEnumerable<string> Candidates()
-    {
-        foreach (var d in catalog.Devices()) yield return d.LastPath;
-
-        foreach (var p in config.ScanPaths)
-        {
-            if (!p.EndsWith("/*")) { yield return p; continue; }
-            var dir = p[..^1];
-            string[] subs;
-            try { subs = Directory.Exists(dir) ? Directory.GetDirectories(dir) : []; }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { subs = []; }
-            foreach (var s in subs) yield return s;
-        }
-
-        // Every mounted volume, so a disk that moved to another mount point is still found.
-        foreach (var d in DriveInfo.GetDrives()) yield return d.RootDirectory.FullName;
-    }
+    private IEnumerable<string> Candidates() => candidates.Roots();
 
     /// <summary>Device id to current root folder. Re-scanned at most every 5 seconds.</summary>
     public IReadOnlyDictionary<string, string> Online(bool force = false)

@@ -1,5 +1,7 @@
 <Solution>
   <Project Path="NasPool.Cli/NasPool.Cli.csproj" />
   <Project Path="NasPool.Daemon/NasPool.Daemon.csproj" />
-  <Project Path="NasPool.Protocol/NasPool.Protocol.csproj" />
+  <Project Path="NasPool.InternalServiceProtocol/NasPool.InternalServiceProtocol.csproj" />
+  <Project Path="NasPool.Sdk/NasPool.Sdk.csproj" />
+  <Project Path="NasPool.Watcher/NasPool.Watcher.csproj" />
 </Solution>

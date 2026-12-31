@@ -31,9 +31,11 @@ Files are not readable by name directly on a drive; you need the catalog (or its
 
 | Project | Program | Role |
 |---|---|---|
-| `NasPool.Daemon` | `naspoold` | the server: WebDAV, the API, catalog and drives |
-| `NasPool.Cli` | `naspool` | calls the API of `naspoold` and prints the result |
-| `NasPool.Protocol` | | the JSON request and response types of the API |
+| `NasPool.Daemon` | `naspoold` | the server: WebDAV, NISP, catalog and drives |
+| `NasPool.Cli` | `naspool` | calls procedures on `naspoold` via NISP and prints the result |
+| `NasPool.Watcher` | `naspool-watcherd` | the eyes: sends udev storage candidate events to `naspoold` via NISP |
+| `NasPool.Sdk` | | the NISP client (`NasPoolClient`) |
+| `NasPool.InternalServiceProtocol` | | NISP message and data types |
 
 The app is composed from [Pantheon](https://github.com/itzmerobby/pantheon) modules (two-phase lifecycle:
 `ConfigureBuilder` registers services, `ConfigureApplication` wires behavior). The host in `NasPool.Daemon/WebDav/ModularServer.cs`
@@ -44,10 +46,10 @@ and the premade `Pantheon.Logging` module (`LoggingModule`) configures console l
 |---|---|
 | `NasPool.Daemon/Core` | `Config`, shared records, `PoolException`, `ConfigModule` |
 | `NasPool.Daemon/Data` | EF Core `CatalogDbContext` + `Catalog`, wired with `Pantheon.Data.Sqlite` (`CatalogModule`) |
-| `NasPool.Daemon/Devices` | drive discovery, placement, `DevicePoolModule` |
+| `NasPool.Daemon/Devices` | `DevicePool`, `StorageCandidateStore` (the candidate list fed by the watcher), `DevicePoolModule` |
 | `NasPool.Daemon/Blobs` | blob read/write, rebalance, verify, GC, catalog backup, `StorageModule` |
 | `NasPool.Daemon/WebDav` | `RequestLoggingModule`, `BasicAuthModule`, `WebDavModule`, `CatalogBackupModule`, `ModuleSetup`, `ModularServer.Create` |
-| `NasPool.Daemon/Api` | `ControlApi` (HTTP routes), `PoolService` (the logic), `ControlApiModule` |
+| `NasPool.Daemon/Internal` | `NasPoolSocketServer` (NISP), `PoolService` (the logic), `InternalDaemonServicesModule` |
 
 Build with `dotnet build NasPool.slnx`.
 
@@ -126,15 +128,10 @@ net use N: http://SERVER:8080/ /user:nas *
 
 These are requests to `naspoold`, so it must be running. Use `sudo`.
 
-## API
+## Internal protocol
 
-`naspoold` serves JSON over HTTP on the socket `/run/naspool/naspool.sock`. The routes are listed in
-`NasPool.Protocol/Protocol.cs`, and any HTTP client can call them:
-
-```
-sudo curl --unix-socket /run/naspool/naspool.sock http://naspool/v1/devices
-sudo curl --unix-socket /run/naspool/naspool.sock http://naspool/v1/gc -d '{"delete":false}'
-```
+`naspoold` speaks NISP (newline-delimited JSON messages) over the Unix socket
+`/run/naspool.sock`. The only service exposed over HTTP is WebDAV.
 
 To recover the catalog if the server disk dies, stop the server and run `naspoold` itself:
 

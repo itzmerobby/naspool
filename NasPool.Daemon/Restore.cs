@@ -1,7 +1,8 @@
 using System.Net.Sockets;
 using NasPool.Core;
 using NasPool.Devices;
-using NasPool.Protocol;
+using NasPool.InternalServiceProtocol;
+using NasPool.Sdk;
 
 namespace NasPool;
 
@@ -32,7 +33,7 @@ public static class Restore
         using var probe = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         try
         {
-            probe.Connect(new UnixDomainSocketEndPoint(ControlSocket.Path));
+            probe.Connect(new UnixDomainSocketEndPoint(NasPoolClient.DefaultSocketPath));
             return true;
         }
         catch (SocketException) { return false; }

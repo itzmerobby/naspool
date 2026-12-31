@@ -11,8 +11,11 @@ public sealed class DevicePoolModule : IModule<IApplication, IApplicationBuilder
 {
     public Type[] Dependencies => [typeof(ConfigModule), typeof(CatalogModule)];
 
-    public void ConfigureBuilder(IApplicationBuilder<IApplication> builder) =>
+    public void ConfigureBuilder(IApplicationBuilder<IApplication> builder)
+    {
+        builder.Services.AddSingleton<StorageCandidateStore>();
         builder.Services.AddSingleton<DevicePool>();
+    }
 
     public void ConfigureApplication(IApplication app) { }
 }

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Hosting;
 using NasPool.Data;
 using NasPool.Core;
 using NasPool.Devices;
-using NasPool.Protocol;
+using NasPool.InternalServiceProtocol;
 using NasPool.Blobs;
 using Pantheon;
 using Pantheon.AspNet;
@@ -22,8 +22,8 @@ public sealed class WebDavModule(Config config)
     public void ConfigureBuilder(ModularWebApplicationBuilder builder)
     {
         builder.WebHost.UseKestrelHttpsConfiguration();
-        // WebDAV on the network, plus the API on a local socket.
-        builder.WebHost.UseUrls(config.Listen, "http://unix:" + ControlSocket.Path);
+        // WebDAV on the network.
+        builder.WebHost.UseUrls(config.Listen);
         builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = null); // NAS uploads can be huge
         builder.Services.AddSingleton<WebDav>();
     }
@@ -31,12 +31,12 @@ public sealed class WebDavModule(Config config)
     public void ConfigureApplication(ModularWebApplication app)
     {
         if (config.Password.Length == 0)
-            throw new ArgumentException("Set \"Password\" in naspool.json or the NASPOOL_PASSWORD environment variable.");
+            throw new ArgumentException("Set 'Password' in naspool.json or the NASPOOL_PASSWORD environment variable.");
 
         var dav = app.Services.GetRequiredService<WebDav>();
         var pool = app.Services.GetRequiredService<DevicePool>();
         var catalog = app.Services.GetRequiredService<Catalog>();
-        ((Microsoft.AspNetCore.Builder.IApplicationBuilder)app).Run(dav.Handle);
+        app.Run(dav.Handle);
         Console.WriteLine($"Serving on {config.Listen} ({pool.Online(force: true).Count}/{catalog.Devices().Count} devices online)");
     }
 }

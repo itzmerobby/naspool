@@ -3,10 +3,10 @@ using NasPool.Blobs;
 using NasPool.Core;
 using NasPool.Data;
 using NasPool.Devices;
-using NasPool.Protocol;
+using NasPool.InternalServiceProtocol;
 using System.Text.Json;
 
-namespace NasPool.Api;
+namespace NasPool.Internal;
 
 /// <summary>What the API can do. No HTTP in here: it takes and returns plain objects.</summary>
 public sealed class PoolService(Catalog catalog, DevicePool pool, Storage storage, ILogger<PoolService> logger)

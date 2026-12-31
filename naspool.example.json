@@ -2,10 +2,6 @@
   // Where the catalog lives. Keep it on the server's system disk, not on a pooled device.
   "DatabasePath": "naspool.db",
 
-  // Extra places to look for devices. "/mnt/naspool/*" = every subfolder.
-  // Mount points are always scanned too.
-  "ScanPaths": [ "/mnt/naspool/*" ],
-
   "Listen": "http://0.0.0.0:8080",
   "Username": "nas",
   "Password": "",          // required (or set the NASPOOL_PASSWORD environment variable)

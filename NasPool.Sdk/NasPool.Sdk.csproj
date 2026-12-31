@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\NasPool.InternalServiceProtocol\NasPool.InternalServiceProtocol.csproj" />
+  </ItemGroup>
+</Project>

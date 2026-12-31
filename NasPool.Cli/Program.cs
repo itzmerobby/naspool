@@ -1,6 +1,6 @@
-using System.Net.Http.Json;
 using System.Net.Sockets;
-using NasPool.Protocol;
+using NasPool.InternalServiceProtocol;
+using NasPool.Sdk;
 
 const string help = """
     naspool <command>
@@ -17,9 +17,8 @@ const string help = """
     Commands are requests to naspoold, which must be running.
     """;
 
-var json = ProtocolJson.Default;
 var list = args.ToList();
-using var api = new ApiClient();
+await using var client = await NasPoolClient.ConnectAsync();
 
 try
 {
@@ -35,7 +34,8 @@ try
             return 0;
 
         case ["device", "list"]:
-            foreach (var d in await api.Send(HttpMethod.Get, "v1/devices", json.DeviceInfoArray))
+            var devices = await client.CallAsync<object, DeviceInfo[]>("devices", new object());
+            foreach (var d in devices)
                 Console.WriteLine($"{d.Label,-12} {d.Id[..8]}  {d.State,-8} {d.Class,-6} {d.SizeBytes / 1e9,7:0.#} GB  " +
                     $"{d.Files} files, {Size(d.UsedBytes)}  " +
                     (d.OnlineAt is null ? "OFFLINE" : $"online at {d.OnlineAt}, {Size(d.FreeBytes ?? 0)} usable"));
@@ -43,9 +43,8 @@ try
 
         case ["device", "add", var folder]:
         {
-            // Resolved here: a relative path means relative to where you typed it.
             var add = new AddDevice(Path.GetFullPath(folder), label, cls);
-            var d = await api.Send(HttpMethod.Post, "v1/devices", json.DeviceInfo, JsonContent.Create(add, json.AddDevice));
+            var d = await client.CallAsync<AddDevice, DeviceInfo>("devices.add", add);
             Console.WriteLine($"Added {d.Label} ({d.Id}) at {d.OnlineAt}: {d.SizeBytes / 1e9:0.#} GB, class {d.Class}. " +
                 "Run 'rebalance' to spread existing files onto it.");
             return 0;
@@ -53,7 +52,7 @@ try
 
         case ["device", "remove", var key]:
         {
-            var r = await api.Send(HttpMethod.Delete, "v1/devices/" + Uri.EscapeDataString(key), json.RemoveResult);
+            var r = await client.CallAsync<string, RemoveResult>("devices.remove", key);
             Print(r.Messages);
             Console.WriteLine(r.Removed
                 ? $"Removed {r.Label}. It is safe to unplug."
@@ -63,8 +62,7 @@ try
 
         case ["rebalance"]:
         {
-            var r = await api.Send(HttpMethod.Post, "v1/rebalance", json.RebalanceResult,
-                JsonContent.Create(new Rebalance(dryRun), json.Rebalance));
+            var r = await client.CallAsync<Rebalance, RebalanceResult>("rebalance", new Rebalance(dryRun));
             Print(r.Messages);
             Console.WriteLine($"{(dryRun ? "Would move" : "Moved")} {r.Moved} files ({Size(r.Bytes)}), skipped {r.Skipped}.");
             return 0;
@@ -72,14 +70,14 @@ try
 
         case ["locate", var path]:
         {
-            var f = await api.Send(HttpMethod.Get, "v1/files?path=" + Uri.EscapeDataString(path), json.FileLocation);
+            var f = await client.CallAsync<string, FileLocation>("files.locate", path);
             Console.WriteLine($"{f.Device}: {f.BlobPath ?? "OFFLINE"}");
             return 0;
         }
 
         case ["verify"]:
         {
-            var r = await api.Send(HttpMethod.Post, "v1/verify", json.VerifyResult);
+            var r = await client.CallAsync<object, VerifyResult>("verify", new object());
             Print(r.Messages);
             Console.WriteLine($"{r.Problems} problem(s).");
             return r.Problems == 0 ? 0 : 2;
@@ -87,15 +85,14 @@ try
 
         case ["gc"]:
         {
-            var r = await api.Send(HttpMethod.Post, "v1/gc", json.CollectResult,
-                JsonContent.Create(new Collect(delete), json.Collect));
+            var r = await client.CallAsync<Collect, CollectResult>("gc", new Collect(delete));
             Print(r.Messages);
             Console.WriteLine($"{r.Count} orphaned files ({Size(r.Bytes)}){(r.Deleted ? " deleted" : "; add --delete to remove")}.");
             return 0;
         }
 
         case ["backup"]:
-            (await api.Send(HttpMethod.Post, "v1/backup")).Dispose();
+            await client.CallAsync<object, object>("backup", new object());
             Console.WriteLine("Catalog copied to all online devices.");
             return 0;
 
@@ -104,19 +101,23 @@ try
             return 1;
     }
 }
-catch (Exception e) when (e is ApiException or ArgumentException)
+catch (Exception e) when (e is ArgumentException)
 {
     Console.Error.WriteLine("Error: " + e.Message);
 }
-catch (HttpRequestException e) when (e.GetBaseException() is SocketException s)
+catch (SocketException s)
 {
     Console.Error.WriteLine(s.SocketErrorCode == SocketError.AccessDenied
-        ? $"Error: no permission to use {ControlSocket.Path}. Run with sudo."
-        : $"Error: cannot reach naspoold at {ControlSocket.Path}. Is it running? (systemctl status naspool)");
+        ? $"Error: no permission to use {NasPoolClient.DefaultSocketPath}. Run with sudo."
+        : $"Error: cannot reach naspoold at {NasPoolClient.DefaultSocketPath}. Is it running? (systemctl status naspool)");
 }
-catch (Exception e) when (e is HttpRequestException or IOException)
+catch (Exception e) when (e is IOException or HttpRequestException)
 {
     Console.Error.WriteLine("Error: lost the connection to naspoold: " + e.Message);
+}
+catch (Exception e)
+{
+    Console.Error.WriteLine("Error: " + e.Message);
 }
 return 1;
 

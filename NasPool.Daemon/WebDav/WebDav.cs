@@ -4,9 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.StaticFiles;
-using Microsoft.Extensions.Logging;
 using Microsoft.Net.Http.Headers;
 using NasPool.Blobs;
 using NasPool.Data;
@@ -15,7 +13,7 @@ using NasPool.Devices;
 
 namespace NasPool.WebDav;
 
-/// <summary>Minimal WebDAV (what Windows Explorer and Linux file managers need). Locks are advisory only.</summary>
+/// <summary>The WebDav Server, this is the part that actually acts like the filesystem on windows and linux. This is the only interface exposed to the network.</summary>
 public sealed class WebDav(Catalog catalog, DevicePool pool, Storage storage, ILogger<WebDav> logger)
 {
     private static readonly XNamespace D = "DAV:";
@@ -23,26 +21,54 @@ public sealed class WebDav(Catalog catalog, DevicePool pool, Storage storage, IL
     private static readonly FileExtensionContentTypeProvider Types = new();
     private const string Methods = "OPTIONS, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, PROPFIND, PROPPATCH, LOCK, UNLOCK";
 
+    /// <summary>
+    /// Handles a single HTTP request. This maps each requests type to a handling function.
+    /// </summary>
     public async Task Handle(HttpContext ctx)
     {
         try
         {
             var path = Normalize(ctx.Request.Path.Value ?? "/");
-            await (ctx.Request.Method switch
+            switch (ctx.Request.Method)
             {
-                "OPTIONS" => Options(ctx),
-                "GET" or "HEAD" => Get(ctx, path),
-                "PUT" => Put(ctx, path),
-                "DELETE" => Delete(ctx, path),
-                "MKCOL" => MkCol(ctx, path),
-                "MOVE" => Transfer(ctx, path, move: true),
-                "COPY" => Transfer(ctx, path, move: false),
-                "PROPFIND" => PropFind(ctx, path),
-                "PROPPATCH" => PropPatch(ctx, path),
-                "LOCK" => Lock(ctx, path),
-                "UNLOCK" => Status(ctx, 204),
-                _ => Status(ctx, 405)
-            });
+                case "OPTIONS":
+                    await Options(ctx);
+                    break;
+                case "GET":
+                case "HEAD":
+                    await Get(ctx, path);
+                    break;
+                case "PUT":
+                    await Put(ctx, path);
+                    break;
+                case "DELETE":
+                    await Delete(ctx, path);
+                    break;
+                case "MKCOL":
+                    await MkCol(ctx, path);
+                    break;
+                case "MOVE":
+                    await Transfer(ctx, path, move: true);
+                    break;
+                case "COPY":
+                    await Transfer(ctx, path, move: false);
+                    break;
+                case "PROPFIND":
+                    await PropFind(ctx, path);
+                    break;
+                case "PROPPATCH":
+                    await PropPatch(ctx, path);
+                    break;
+                case "LOCK":
+                    await Lock(ctx, path);
+                    break;
+                case "UNLOCK":
+                    ctx.Response.StatusCode = 204;
+                    break;
+                default:
+                    ctx.Response.StatusCode = 405;
+                    break;
+            }
         }
         catch (PoolException e) when (!ctx.Response.HasStarted)
         {
@@ -60,10 +86,13 @@ public sealed class WebDav(Catalog catalog, DevicePool pool, Storage storage, IL
                                     && e is not BadHttpRequestException)
         {
             logger.LogError(e, "I/O failure handling {Method} {Path}", ctx.Request.Method, ctx.Request.Path);
-            ctx.Response.StatusCode = 507; // most likely a device filled up or failed mid-write
+            ctx.Response.StatusCode = 507; // Most likely a device filled up or failed mid-write.
         }
     }
 
+    /// <summary>
+    /// Automatically normalizes and validates paths.
+    /// </summary>
     private static string Normalize(string raw)
     {
         var parts = raw.Split('/', StringSplitOptions.RemoveEmptyEntries);
@@ -71,26 +100,30 @@ public sealed class WebDav(Catalog catalog, DevicePool pool, Storage storage, IL
         return "/" + string.Join('/', parts);
     }
 
-    private static Task Status(HttpContext ctx, int code)
-    {
-        ctx.Response.StatusCode = code;
-        return Task.CompletedTask;
-    }
-
     private static Task Options(HttpContext ctx)
     {
         ctx.Response.Headers["DAV"] = "1, 2";
         ctx.Response.Headers["MS-Author-Via"] = "DAV";
         ctx.Response.Headers.Allow = Methods;
-        return Status(ctx, 200);
+        ctx.Response.StatusCode = 200;
+        return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Returns a content type based on a file name.
+    /// </summary>
     private static string ContentType(string name) =>
         Types.TryGetContentType(name, out var t) ? t : "application/octet-stream";
 
+    /// <summary>
+    /// Handles reading a file in WebDav.
+    /// </summary>
     private async Task Get(HttpContext ctx, string path)
     {
+        // Get the catalog entry for this path.
         var e = catalog.Get(path) ?? throw new PoolException(404, "Not found");
+
+        // Builds an index page.
         if (e.IsDir)
         {
             var html = new StringBuilder("<!doctype html><meta charset=utf-8><ul>");
@@ -108,9 +141,13 @@ public sealed class WebDav(Catalog catalog, DevicePool pool, Storage storage, IL
             entityTag: new EntityTagHeaderValue($"\"{e.Blob}\""), enableRangeProcessing: true).ExecuteAsync(ctx);
     }
 
+    /// <summary>
+    /// Handles writing contents to a file in WebDav.
+    /// </summary>
     private async Task Put(HttpContext ctx, string path)
     {
         if (ctx.Request.Headers.ContainsKey("Content-Range")) throw new PoolException(400, "Partial PUT is not supported");
+
         // macOS sends the size in this header when uploading with chunked encoding.
         var size = ctx.Request.ContentLength
                    ?? (long.TryParse(ctx.Request.Headers["X-Expected-Entity-Length"], out var x) ? x : null);
@@ -118,20 +155,29 @@ public sealed class WebDav(Catalog catalog, DevicePool pool, Storage storage, IL
         ctx.Response.StatusCode = created ? 201 : 204;
     }
 
+    /// <summary>
+    /// Handles deleting a file or a directory in WebDav.
+    /// </summary>
     private Task Delete(HttpContext ctx, string path)
     {
+        // TODO: Make this operation actually `async`.
         storage.Discard(catalog.Delete(path));
-        return Status(ctx, 204);
+        ctx.Response.StatusCode = 204;
+        return Task.CompletedTask;
     }
 
     private Task MkCol(HttpContext ctx, string path)
     {
         if (ctx.Request.ContentLength > 0 || ctx.Request.Headers.TransferEncoding.Count > 0)
             throw new PoolException(415, "MKCOL takes no body");
-        catalog.CreateDirectory(path);
-        return Status(ctx, 201);
+        catalog.CreateDirectory(path); // TODO: Make this async.
+        ctx.Response.StatusCode = 201;
+        return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Moves or copies a file or a directory into a different location in WebDav.
+    /// </summary>
     private async Task Transfer(HttpContext ctx, string src, bool move)
     {
         var header = ctx.Request.Headers["Destination"].ToString();

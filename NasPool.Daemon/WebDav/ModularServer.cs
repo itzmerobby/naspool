@@ -1,8 +1,8 @@
-using NasPool.Api;
 using NasPool.Core;
 using NasPool.Data;
 using NasPool.Devices;
 using NasPool.Blobs;
+using NasPool.Internal;
 using Pantheon;
 using Pantheon.AspNet;
 
@@ -23,7 +23,7 @@ public static class ModularServer
                    .AddModule<DevicePoolModule>()
                    .AddModule<StorageModule>()
                    .AddModule(new RequestLoggingModule())
-                   .AddModule<ControlApiModule>()
+                   .AddModule<InternalDaemonServicesModule>()
                    .AddModule(new BasicAuthModule(config))
                    .AddModule(new WebDavModule(config))
                    .AddModule<CatalogBackupModule>();

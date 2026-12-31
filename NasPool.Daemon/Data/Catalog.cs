@@ -6,89 +6,6 @@ using NasPool.Core;
 
 namespace NasPool.Data;
 
-public sealed class DeviceEntity
-{
-    public string Id { get; set; } = "";
-    public string Label { get; set; } = "";
-    public long SizeBytes { get; set; }
-    public string? Class { get; set; }
-    public long Seq { get; set; }
-    public string LastPath { get; set; } = "";
-    public string State { get; set; } = "active";
-}
-
-public sealed class EntryEntity
-{
-    public string Path { get; set; } = "";
-    public string Parent { get; set; } = "";
-    public string Name { get; set; } = "";
-    public bool IsDir { get; set; }
-    public string? DeviceId { get; set; }
-    public string? Blob { get; set; }
-    public long Size { get; set; }
-    public long Modified { get; set; }
-}
-
-public sealed class CursorEntity
-{
-    public string Class { get; set; } = "";
-    public long Seq { get; set; }
-}
-
-public sealed class MetaEntity
-{
-    public int Id { get; set; } = 1;
-    public long Revision { get; set; }
-}
-
-public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options)
-{
-    public DbSet<DeviceEntity> Devices => Set<DeviceEntity>();
-    public DbSet<EntryEntity> Entries => Set<EntryEntity>();
-    public DbSet<CursorEntity> Cursors => Set<CursorEntity>();
-    public DbSet<MetaEntity> Meta => Set<MetaEntity>();
-
-    public static string ConnectionString(string dbPath) =>
-        new SqliteConnectionStringBuilder { DataSource = Path.GetFullPath(dbPath), DefaultTimeout = 30 }.ToString();
-
-    protected override void OnModelCreating(ModelBuilder model)
-    {
-        model.Entity<DeviceEntity>(e =>
-        {
-            e.ToTable("devices");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Label).IsRequired();
-            e.Property(x => x.LastPath).IsRequired();
-            e.Property(x => x.State).HasDefaultValue("active");
-        });
-
-        model.Entity<EntryEntity>(e =>
-        {
-            e.ToTable("entries");
-            e.HasKey(x => x.Path);
-            e.Property(x => x.Path).UseCollation("NOCASE");
-            e.Property(x => x.Parent).UseCollation("NOCASE").IsRequired();
-            e.Property(x => x.Name).IsRequired();
-            e.HasIndex(x => x.Parent);
-            e.HasIndex(x => x.DeviceId);
-            e.HasIndex(x => x.Blob).IsUnique();
-        });
-
-        model.Entity<CursorEntity>(e =>
-        {
-            e.ToTable("cursors");
-            e.HasKey(x => x.Class);
-        });
-
-        model.Entity<MetaEntity>(e =>
-        {
-            e.ToTable("meta");
-            e.HasKey(x => x.Id);
-            e.HasData(new MetaEntity { Id = 1, Revision = 0 });
-        });
-    }
-}
-
 /// <summary>
 /// The SQLite catalog is the source of truth for "which device holds which file".
 /// Round robin only decides where NEW data goes, so changing the device count never loses track of anything.
@@ -97,12 +14,16 @@ public sealed class Catalog
 {
     private readonly DbContextOptions<CatalogDbContext> _options;
     private readonly ILogger<Catalog> _logger;
-    public string DbPath { get; }
+    public string? DbPath { get; private set; }
 
     public Catalog(DbContextOptions<CatalogDbContext> options, ILogger<Catalog> logger)
     {
         _options = options;
         _logger = logger;
+    }
+
+    public async Task Initialize()
+    {
         using var db = Open();
         db.Database.EnsureCreated();
         db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
